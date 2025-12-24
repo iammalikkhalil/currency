@@ -1,0 +1,122 @@
+spring:
+  application:
+    name: exchange-rates-service
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/exchange_rates?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456789
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  sql:
+    init:
+      mode: always
+
+  jpa:
+    open-in-view: false
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: update   # use update only for local if needed
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+server:
+  port: 8083
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+  health:
+    db:
+      enabled: true
+
+logging:
+  level:
+    root: INFO
+    org.springframework.web: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.type.descriptor.sql.BasicBinder: WARN
+
+# ============================
+# Exchange Rates Configuration
+# ============================
+
+exchange:
+  base-currency: USD
+  fetch:
+    enabled: true
+    frequency: hourly
+    jitter-minutes:
+      min: 0
+      max: 0
+    jitter-seconds:
+      min: 0
+      max: 0
+    timeout-seconds: 10
+    retry:
+      max-attempts: 2
+      backoff-seconds: 5
+
+# ============================
+# External Provider Settings
+# ============================
+
+provider:
+  fx:
+    name: open-exchange-rates
+    base-url: https://openexchangerates.org/api
+    endpoints:
+      latest: /latest.json
+    timeout-seconds: 10
+    app-id: fallbackapikeyor
+
+# ============================
+# API Key Management
+# ============================
+
+api-keys:
+  rotation:
+    enabled: true
+    strategy: usage-aware
+    soft-limit-percent: 70
+    hard-limit-percent: 85
+  usage-tracking:
+    enabled: true
+    window: monthly
+
+# ============================
+# Degraded Mode Settings
+# ============================
+
+degraded-mode:
+  enabled: true
+  max-stale-hours: 48
+
+# ============================
+# Healthcheck / Dashboard
+# ============================
+
+healthcheck:
+  enabled: true
+  expose-dashboard: true
+  show-api-usage: true
+  show-active-key: true
+
+# ============================
+# Security (Internal Only)
+# ============================
+
+#security:
+#  internal:
+#    enabled: true
+    # fill later (token / header / IP allowlist)

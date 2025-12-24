@@ -1,0 +1,11 @@
+package com.example.exchnage.api.internal.dto
+
+import java.math.BigDecimal
+import java.time.Instant
+
+data class LatestRateResponse(
+    val baseCurrency: String,
+    val targetCurrency: String,
+    val rate: BigDecimal,
+    val fetchedAt: Instant
+)

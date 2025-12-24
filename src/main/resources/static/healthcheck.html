@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Exchange Rates Healthcheck</title>
+    <style>
+      :root {
+        --ink: #1d1b19;
+        --muted: #5b5a58;
+        --panel: #f7f2ec;
+        --panel-strong: #efe7dd;
+        --accent: #0a8f7a;
+        --accent-dark: #056e5c;
+        --warning: #b85c00;
+        --danger: #9a1d1d;
+        --bg-1: #f8f3ef;
+        --bg-2: #e7d9c8;
+        --bg-3: #d8ece6;
+        --ring: rgba(10, 143, 122, 0.25);
+        --card-shadow: 0 16px 40px rgba(29, 27, 25, 0.08);
+        --mono: "IBM Plex Mono", "Menlo", "Monaco", "Courier New", monospace;
+        --display: "Palatino Linotype", "Book Antiqua", Palatino, serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--display);
+        color: var(--ink);
+        background: radial-gradient(circle at 20% 20%, var(--bg-3), transparent 45%),
+          radial-gradient(circle at 80% 10%, var(--bg-2), transparent 50%),
+          linear-gradient(120deg, var(--bg-1), #fff);
+        min-height: 100vh;
+      }
+
+      .frame {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 24px 64px;
+        display: grid;
+        gap: 24px;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 20px 24px;
+        background: rgba(255, 255, 255, 0.6);
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        border-radius: 24px;
+        box-shadow: var(--card-shadow);
+        backdrop-filter: blur(8px);
+        animation: rise 0.7s ease;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 28px;
+        letter-spacing: 0.5px;
+      }
+
+      .meta {
+        display: grid;
+        gap: 6px;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 20px;
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        border-radius: 22px;
+        padding: 20px;
+        box-shadow: var(--card-shadow);
+        position: relative;
+        overflow: hidden;
+        animation: fadeIn 0.7s ease;
+      }
+
+      .card h2 {
+        margin: 0 0 12px;
+        font-size: 18px;
+        letter-spacing: 0.4px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba(10, 143, 122, 0.12);
+        color: var(--accent-dark);
+        font-size: 12px;
+        font-family: var(--mono);
+      }
+
+      .pill.warn {
+        background: rgba(184, 92, 0, 0.15);
+        color: var(--warning);
+      }
+
+      .pill.danger {
+        background: rgba(154, 29, 29, 0.15);
+        color: var(--danger);
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 12px;
+      }
+
+      .stat {
+        background: var(--panel-strong);
+        border-radius: 16px;
+        padding: 12px;
+        display: grid;
+        gap: 6px;
+        font-size: 13px;
+      }
+
+      .stat span {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 11px;
+        text-transform: uppercase;
+      }
+
+      .stat strong {
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      .chart {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .donut {
+        width: 140px;
+        height: 140px;
+      }
+
+      .donut text {
+        font-family: var(--mono);
+        font-size: 14px;
+        fill: var(--ink);
+      }
+
+      .bar-list {
+        display: grid;
+        gap: 10px;
+        width: 100%;
+      }
+
+      .bar {
+        background: rgba(255, 255, 255, 0.6);
+        border-radius: 12px;
+        overflow: hidden;
+        position: relative;
+        height: 28px;
+      }
+
+      .bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent), #1aa186);
+        transition: width 0.5s ease;
+      }
+
+      .bar-label {
+        position: absolute;
+        left: 12px;
+        top: 6px;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--ink);
+      }
+
+      .bar-value {
+        position: absolute;
+        right: 12px;
+        top: 6px;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .table {
+        width: 100%;
+        border-collapse: collapse;
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+
+      .table th,
+      .table td {
+        text-align: left;
+        padding: 8px 6px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      }
+
+      .table th {
+        color: var(--muted);
+        text-transform: uppercase;
+        font-size: 11px;
+      }
+
+      .trace {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--muted);
+        word-break: break-all;
+      }
+
+      .sparkline {
+        width: 100%;
+        height: 80px;
+      }
+
+      .sparkline polyline {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 2;
+      }
+
+      .sparkline circle {
+        fill: var(--accent);
+      }
+
+      .grid .span-4 { grid-column: span 4; }
+      .grid .span-5 { grid-column: span 5; }
+      .grid .span-6 { grid-column: span 6; }
+      .grid .span-7 { grid-column: span 7; }
+      .grid .span-8 { grid-column: span 8; }
+      .grid .span-12 { grid-column: span 12; }
+
+      .loading {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+
+      .pulse {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 0 var(--ring);
+        animation: pulse 1.6s infinite;
+      }
+
+      @keyframes pulse {
+        0% { box-shadow: 0 0 0 0 var(--ring); }
+        70% { box-shadow: 0 0 0 18px rgba(10, 143, 122, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(10, 143, 122, 0); }
+      }
+
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      @keyframes rise {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      @media (max-width: 960px) {
+        .grid {
+          grid-template-columns: repeat(6, 1fr);
+        }
+        .grid .span-7,
+        .grid .span-8 {
+          grid-column: span 6;
+        }
+      }
+
+      @media (max-width: 720px) {
+        header {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .grid {
+          grid-template-columns: repeat(1, 1fr);
+        }
+        .grid .span-4,
+        .grid .span-5,
+        .grid .span-6,
+        .grid .span-7,
+        .grid .span-8,
+        .grid .span-12 {
+          grid-column: span 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <header>
+        <div>
+          <h1>Exchange Rates Healthcheck</h1>
+          <div class="loading"><span class="pulse"></span><span id="statusText">Loading live status...</span></div>
+        </div>
+        <div class="meta">
+          <div id="requestId">request_id: -</div>
+          <div id="updatedAt">updated_at: -</div>
+          <div id="uptime">uptime: -</div>
+        </div>
+      </header>
+
+      <section class="grid">
+        <div class="card span-6">
+          <h2>System Pulse</h2>
+          <div class="stats">
+            <div class="stat"><span>Status</span><strong id="statusValue">-</strong></div>
+            <div class="stat"><span>Last Fetch</span><strong id="lastFetch">-</strong></div>
+            <div class="stat"><span>Data Age (min)</span><strong id="dataAge">-</strong></div>
+            <div class="stat"><span>Stale</span><strong id="staleValue">-</strong></div>
+          </div>
+          <div style="margin-top:16px;">
+            <div class="pill" id="fetchBadge">fetch: pending</div>
+            <div class="trace" id="lastError">last_error: -</div>
+          </div>
+        </div>
+
+        <div class="card span-6">
+          <h2>Scheduler</h2>
+          <div class="stats">
+            <div class="stat"><span>Enabled</span><strong id="schedEnabled">-</strong></div>
+            <div class="stat"><span>Frequency</span><strong id="schedFrequency">-</strong></div>
+            <div class="stat"><span>Jitter (min)</span><strong id="schedJitterMin">-</strong></div>
+            <div class="stat"><span>Jitter (sec)</span><strong id="schedJitterSec">-</strong></div>
+          </div>
+          <svg class="sparkline" viewBox="0 0 300 80">
+            <polyline id="ageLine" points=""></polyline>
+            <circle id="ageDot" cx="0" cy="0" r="4"></circle>
+          </svg>
+        </div>
+
+        <div class="card span-5">
+          <h2>Database</h2>
+          <div class="stats">
+            <div class="stat"><span>Latest Rates</span><strong id="dbLatest">-</strong></div>
+            <div class="stat"><span>History Rows</span><strong id="dbHistory">-</strong></div>
+            <div class="stat"><span>Snapshots</span><strong id="dbSnapshots">-</strong></div>
+            <div class="stat"><span>API Keys</span><strong id="dbKeys">-</strong></div>
+            <div class="stat"><span>Usage Rows</span><strong id="dbUsage">-</strong></div>
+          </div>
+          <div class="trace" id="dbRange">-</div>
+        </div>
+
+        <div class="card span-7">
+          <h2>API Usage</h2>
+          <div class="chart">
+            <svg class="donut" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" stroke="#eadfd4" stroke-width="12" fill="none"></circle>
+              <circle id="donutFill" cx="60" cy="60" r="50" stroke="#0a8f7a" stroke-width="12" fill="none" stroke-linecap="round" transform="rotate(-90 60 60)"></circle>
+              <text x="60" y="62" text-anchor="middle" id="donutText">0%</text>
+            </svg>
+            <div>
+              <div class="pill" id="usageWindow">window: -</div>
+              <div class="trace" id="usageTotal">total_requests: -</div>
+              <div class="trace" id="usageStart">window_start: -</div>
+            </div>
+          </div>
+          <div class="bar-list" id="usageBars"></div>
+        </div>
+
+        <div class="card span-12">
+          <h2>Provider</h2>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Base URL</th>
+                <th>Endpoint</th>
+                <th>Timeout</th>
+                <th>Last API Key</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td id="providerName">-</td>
+                <td id="providerUrl">-</td>
+                <td id="providerEndpoint">-</td>
+                <td id="providerTimeout">-</td>
+                <td id="providerKey">-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card span-12">
+          <h2>API Keys Detail</h2>
+          <table class="table" id="keysTable">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Provider</th>
+                <th>Status</th>
+                <th>Quota</th>
+                <th>Requests</th>
+                <th>Usage %</th>
+                <th>Last Used</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const historyPoints = [];
+      const maxPoints = 20;
+
+      function formatInstant(value) {
+        if (!value) return "-";
+        const date = new Date(value);
+        return date.toLocaleString();
+      }
+
+      function percent(value, total) {
+        if (!total || total <= 0) return 0;
+        return Math.min(100, Math.round((value / total) * 100));
+      }
+
+      function updateSparkline(dataAge) {
+        if (dataAge === null || dataAge === undefined) return;
+        historyPoints.push(dataAge);
+        if (historyPoints.length > maxPoints) historyPoints.shift();
+        const max = Math.max(...historyPoints, 1);
+        const points = historyPoints.map((v, idx) => {
+          const x = (idx / (maxPoints - 1)) * 300;
+          const y = 70 - (v / max) * 60;
+          return x.toFixed(1) + "," + y.toFixed(1);
+        });
+        const poly = document.getElementById("ageLine");
+        poly.setAttribute("points", points.join(" "));
+        const last = points[points.length - 1].split(",");
+        document.getElementById("ageDot").setAttribute("cx", last[0]);
+        document.getElementById("ageDot").setAttribute("cy", last[1]);
+      }
+
+      function setText(id, value) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+      }
+
+      function setHtml(id, value) {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = value;
+      }
+
+      function buildUsageBars(keys) {
+        const root = document.getElementById("usageBars");
+        root.innerHTML = "";
+        keys.forEach((key) => {
+          const wrapper = document.createElement("div");
+          wrapper.className = "bar";
+          const fill = document.createElement("div");
+          fill.className = "bar-fill";
+          const percentValue = key.usage_percent === null ? 0 : key.usage_percent;
+          fill.style.width = percentValue + "%";
+          const label = document.createElement("div");
+          label.className = "bar-label";
+          label.textContent = "key " + key.id;
+          const value = document.createElement("div");
+          value.className = "bar-value";
+          value.textContent = percentValue + "%";
+          wrapper.appendChild(fill);
+          wrapper.appendChild(label);
+          wrapper.appendChild(value);
+          root.appendChild(wrapper);
+        });
+      }
+
+      function buildKeysTable(keys) {
+        const tbody = document.querySelector("#keysTable tbody");
+        tbody.innerHTML = "";
+        keys.forEach((key) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td>${key.id}</td>
+            <td>${key.provider_name}</td>
+            <td>${key.status}</td>
+            <td>${key.monthly_quota}</td>
+            <td>${key.request_count}</td>
+            <td>${key.usage_percent === null ? "-" : key.usage_percent + "%"}</td>
+            <td>${formatInstant(key.last_used_at)}</td>
+          `;
+          tbody.appendChild(row);
+        });
+      }
+
+      function formatClock(seconds) {
+        if (seconds === null || seconds === undefined) return "-";
+        const hrs = Math.floor(seconds / 3600);
+        const mins = Math.floor((seconds % 3600) / 60);
+        const secs = seconds % 60;
+        return String(hrs).padStart(2, "0") + ":" +
+          String(mins).padStart(2, "0") + ":" +
+          String(secs).padStart(2, "0");
+      }
+
+      let startedAt = null;
+      function startUptimeClock() {
+        if (!startedAt) return;
+        const update = () => {
+          const now = Date.now();
+          const diffSeconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+          setText("uptime", "uptime: " + formatClock(diffSeconds));
+        };
+        update();
+        setInterval(update, 1000);
+      }
+
+      function updateDashboard(data) {
+        const statusText = data.status === "UP" ? "LIVE" : data.status;
+        setText("statusText", "status: " + statusText);
+        setText("statusValue", data.status);
+        setText("requestId", "request_id: " + data.request_id);
+        setText("updatedAt", "updated_at: " + formatInstant(data.time));
+        if (!startedAt) {
+          startedAt = Date.parse(data.app.started_at);
+          startUptimeClock();
+        }
+        setText("lastFetch", formatInstant(data.fetch.last_fetch_at));
+        setText("dataAge", data.fetch.data_age_minutes ?? "-");
+        setText("staleValue", data.fetch.stale === null ? "-" : data.fetch.stale);
+        setText("schedEnabled", data.scheduler.enabled);
+        setText("schedFrequency", data.scheduler.frequency);
+        setText("schedJitterMin", data.scheduler.jitter_minutes.min + "-" + data.scheduler.jitter_minutes.max);
+        setText("schedJitterSec", data.scheduler.jitter_seconds.min + "-" + data.scheduler.jitter_seconds.max);
+
+        const badge = document.getElementById("fetchBadge");
+        badge.className = "pill";
+        if (data.fetch.stale) badge.classList.add("danger");
+        if (data.fetch.last_error) badge.classList.add("warn");
+        badge.textContent = data.fetch.last_error ? "fetch: warning" : "fetch: ok";
+
+        setText("lastError", "last_error: " + (data.fetch.last_error || "none"));
+        setText("dbLatest", data.database.latest_rates_count);
+        setText("dbHistory", data.database.history_rates_count);
+        setText("dbSnapshots", data.database.history_snapshots_count);
+        setText("dbRange", formatInstant(data.database.history_start) + " to " + formatInstant(data.database.history_end));
+        setText("dbKeys", data.database.api_keys_count);
+        setText("dbUsage", data.database.api_usage_count);
+
+        setText("usageWindow", "window: " + data.api_usage.window);
+        setText("usageTotal", "total_requests: " + data.api_usage.total_requests);
+        setText("usageStart", "window_start: " + data.api_usage.window_start);
+
+        const totalQuota = data.api_usage.keys.reduce((acc, key) => acc + (key.monthly_quota || 0), 0);
+        const percentUsed = percent(data.api_usage.total_requests, totalQuota);
+        const circumference = 2 * Math.PI * 50;
+        const fill = document.getElementById("donutFill");
+        fill.setAttribute("stroke-dasharray", circumference);
+        fill.setAttribute("stroke-dashoffset", circumference - (circumference * percentUsed) / 100);
+        setText("donutText", percentUsed + "%");
+
+        buildUsageBars(data.api_usage.keys);
+        buildKeysTable(data.api_usage.keys);
+
+        setText("providerName", data.provider.name);
+        setText("providerUrl", data.provider.base_url);
+        setText("providerEndpoint", data.provider.latest_endpoint);
+        setText("providerTimeout", data.provider.timeout_seconds + "s");
+        setText("providerKey", data.fetch.last_api_key_id ?? "-");
+
+        updateSparkline(data.fetch.data_age_minutes);
+      }
+
+      async function refresh() {
+        try {
+          const response = await fetch("/healthcheck");
+          const data = await response.json();
+          updateDashboard(data);
+        } catch (err) {
+          setText("statusText", "status: offline");
+        }
+      }
+
+      refresh();
+      setInterval(refresh, 5000);
+    </script>
+  </body>
+</html>

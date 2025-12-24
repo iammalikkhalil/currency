@@ -1,0 +1,28 @@
+package com.example.exchnage.config
+
+import org.springframework.boot.context.properties.ConfigurationProperties
+
+@ConfigurationProperties("exchange.fetch")
+data class ExchangeFetchProperties(
+    var enabled: Boolean = true,
+    var frequency: String = "hourly",
+    var jitterMinutes: JitterMinutes = JitterMinutes(),
+    var jitterSeconds: JitterSeconds = JitterSeconds(),
+    var timeoutSeconds: Long = 10,
+    var retry: Retry = Retry()
+) {
+    data class JitterMinutes(
+        var min: Int = 5,
+        var max: Int = 15
+    )
+
+    data class JitterSeconds(
+        var min: Int = 0,
+        var max: Int = 59
+    )
+
+    data class Retry(
+        var maxAttempts: Int = 2,
+        var backoffSeconds: Long = 5
+    )
+}
