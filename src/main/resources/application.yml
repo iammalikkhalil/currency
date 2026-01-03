@@ -3,16 +3,16 @@ spring:
     name: exchange-rates-service
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/exchange_rates
-    username: jariya_user
-    password: StrongLocalPassword
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/exchange_rates}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     open-in-view: false
     defer-datasource-initialization: true
     hibernate:
-      ddl-auto: create
+      ddl-auto: update
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     show-sql: false
     properties:
@@ -63,6 +63,8 @@ exchange:
     retry:
       max-attempts: 2
       backoff-seconds: 5
+  history:
+    retention-days: 7
 
 # ============================
 # External Provider Settings
@@ -71,11 +73,11 @@ exchange:
 provider:
   fx:
     name: open-exchange-rates
-    base-url: https://openexchangerates.org/api
+    base-url: ${FX_BASE_URL:https://openexchangerates.org/api}
     endpoints:
       latest: /latest.json
     timeout-seconds: 10
-    app-id: c1cce5673bf34003a175be2c23d35acc
+    app-id: ${FX_APP_ID:}
 
 # ============================
 # API Key Management

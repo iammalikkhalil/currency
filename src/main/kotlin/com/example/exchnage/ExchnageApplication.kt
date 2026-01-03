@@ -13,9 +13,19 @@ fun main(args: Array<String>) {
     val dotenv = Dotenv.configure()
         .ignoreIfMissing()
         .load()
-    val dotenvToken = dotenv["INTERNAL_TOKEN"]
-    if (!dotenvToken.isNullOrBlank() && System.getenv("INTERNAL_TOKEN").isNullOrBlank()) {
-        System.setProperty("INTERNAL_TOKEN", dotenvToken)
+    val keys = listOf(
+        "INTERNAL_TOKEN",
+        "DB_URL",
+        "DB_USERNAME",
+        "DB_PASSWORD",
+        "FX_APP_ID",
+        "FX_BASE_URL"
+    )
+    keys.forEach { key ->
+        val value = dotenv[key]
+        if (!value.isNullOrBlank() && System.getenv(key).isNullOrBlank()) {
+            System.setProperty(key, value)
+        }
     }
     runApplication<ExchnageApplication>(*args)
 }
