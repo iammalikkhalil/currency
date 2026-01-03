@@ -1,7 +1,9 @@
 package com.example.exchnage.config
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.stereotype.Component
 
+@Component
 @ConfigurationProperties("exchange.fetch")
 data class ExchangeFetchProperties(
     var enabled: Boolean = true,
@@ -11,6 +13,14 @@ data class ExchangeFetchProperties(
     var timeoutSeconds: Long = 10,
     var retry: Retry = Retry()
 ) {
+    fun resolveFixedDelayMs(): Long {
+        return when (frequency.lowercase()) {
+            "hourly" -> 3_600_000
+            "daily" -> 86_400_000
+            else -> 3_600_000
+        }
+    }
+
     data class JitterMinutes(
         var min: Int = 5,
         var max: Int = 15

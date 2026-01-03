@@ -4,11 +4,14 @@ import com.example.exchnage.apikeys.service.ApiKeySelector
 import com.example.exchnage.apikeys.service.ApiKeyUsageTracker
 import com.example.exchnage.common.exceptions.ExternalApiException
 import com.example.exchnage.common.exceptions.KeyExhaustedException
+import com.example.exchnage.config.ExchangeFetchProperties
 import com.example.exchnage.config.ExchangeProperties
 import com.example.exchnage.provider.fx.FxProviderClient
 import com.example.exchnage.provider.fx.config.FxProviderProperties
+import com.example.exchnage.provider.fx.dto.FxRateResponse
 import com.example.exchnage.rates.domain.Snapshot
 import java.time.Instant
+import kotlin.math.max
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
@@ -16,6 +19,7 @@ import org.springframework.stereotype.Service
 class RateFetchService(
     private val fxProviderClient: FxProviderClient,
     private val exchangeProperties: ExchangeProperties,
+    private val exchangeFetchProperties: ExchangeFetchProperties,
     private val fxProviderProperties: FxProviderProperties,
     private val apiKeySelector: ApiKeySelector,
     private val apiKeyUsageTracker: ApiKeyUsageTracker
@@ -23,7 +27,7 @@ class RateFetchService(
     private val logger = LoggerFactory.getLogger(RateFetchService::class.java)
 
     fun fetchLatestSnapshot(): FetchResult {
-        logger.info("🔍 Resolving API key for provider {}", fxProviderProperties.name)
+        logger.info("Resolving API key for provider {}", fxProviderProperties.name)
         val window = apiKeyUsageTracker.resolveWindow()
         val windowStart = apiKeyUsageTracker.currentWindowStart(window)
 
@@ -34,12 +38,13 @@ class RateFetchService(
         )
 
         val appId = apiKey?.apiKey
-            ?: throw KeyExhaustedException("No API keys configured in DB")
+            ?: fxProviderProperties.appId
+            ?: throw KeyExhaustedException("No API keys configured in DB and no provider app id set")
 
-        logger.info("🔑 Selected API key id {}", apiKey.id)
+        logger.info("Selected API key id {}", apiKey?.id ?: "fallback")
+        logger.info("Fetching rates for base {}", exchangeProperties.baseCurrency)
 
-        logger.info("🌍 Fetching rates for base {}", exchangeProperties.baseCurrency)
-        val response = fxProviderClient.fetchLatestRates(appId, exchangeProperties.baseCurrency)
+        val response = fetchWithRetry(appId, exchangeProperties.baseCurrency)
 
         if (response.rates.isEmpty()) {
             throw ExternalApiException("FX provider returned empty rates")
@@ -51,7 +56,7 @@ class RateFetchService(
 
         val fetchedAt = response.timestamp?.let { Instant.ofEpochSecond(it) } ?: Instant.now()
 
-        logger.info("📊 Provider response: {} rates", response.rates.size)
+        logger.info("Provider response: {} rates", response.rates.size)
         val snapshot = Snapshot(
             baseCurrency = exchangeProperties.baseCurrency,
             fetchedAt = fetchedAt,
@@ -59,10 +64,37 @@ class RateFetchService(
         )
 
         if (apiKey != null) {
-            logger.info("🧾 Recording API usage for key {}", apiKey.id)
+            logger.info("Recording API usage for key {}", apiKey.id)
             apiKeyUsageTracker.recordUsage(apiKey)
         }
 
         return FetchResult(snapshot, apiKey?.id)
+    }
+
+    private fun fetchWithRetry(appId: String, baseCurrency: String): FxRateResponse {
+        val maxAttempts = max(exchangeFetchProperties.retry.maxAttempts, 1)
+        val backoffMillis = exchangeFetchProperties.retry.backoffSeconds * 1000
+        var attempt = 1
+
+        while (true) {
+            try {
+                return fxProviderClient.fetchLatestRates(appId, baseCurrency)
+            } catch (ex: ExternalApiException) {
+                if (attempt >= maxAttempts) {
+                    throw ex
+                }
+                logger.warn("Provider call failed (attempt {}/{}): {}", attempt, maxAttempts, ex.message)
+            } catch (ex: Exception) {
+                if (attempt >= maxAttempts) {
+                    throw ex
+                }
+                logger.warn("Provider call failed (attempt {}/{}): {}", attempt, maxAttempts, ex.message)
+            }
+
+            attempt += 1
+            if (backoffMillis > 0) {
+                Thread.sleep(backoffMillis)
+            }
+        }
     }
 }

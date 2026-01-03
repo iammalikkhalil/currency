@@ -42,7 +42,7 @@ External FX Provider
         ↓
 Exchange Rates Microservice
         ↓
-     MySQL DB
+     PostgreSQL DB
 ```
 
 Internal consumers interact **only with this service**, never with the external provider directly.
@@ -53,7 +53,7 @@ Internal consumers interact **only with this service**, never with the external 
 
 - **Language**: Kotlin
 - **Framework**: Spring Boot
-- **Database**: MySQL (local initially)
+- **Database**: PostgreSQL (local initially)
 - **Persistence**: Spring Data JPA
 - **Scheduling**: Spring Scheduler
 
@@ -319,4 +319,3 @@ This Exchange Rates service is:
 - Ready for production
 
 It intentionally avoids over-engineering while covering real-world operational needs.
-

@@ -3,20 +3,17 @@ spring:
     name: exchange-rates-service
 
   datasource:
-    url: jdbc:mysql://localhost:3306/exchange_rates?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: 123456789
-    driver-class-name: com.mysql.cj.jdbc.Driver
-
-  sql:
-    init:
-      mode: always
+    url: jdbc:postgresql://localhost:5432/exchange_rates
+    username: jariya_user
+    password: StrongLocalPassword
+    driver-class-name: org.postgresql.Driver
 
   jpa:
     open-in-view: false
     defer-datasource-initialization: true
     hibernate:
-      ddl-auto: update   # use update only for local if needed
+      ddl-auto: create
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
     show-sql: false
     properties:
       hibernate:
@@ -78,7 +75,7 @@ provider:
     endpoints:
       latest: /latest.json
     timeout-seconds: 10
-    app-id: fallbackapikeyor
+    app-id: c1cce5673bf34003a175be2c23d35acc
 
 # ============================
 # API Key Management
@@ -112,11 +109,5 @@ healthcheck:
   show-api-usage: true
   show-active-key: true
 
-# ============================
-# Security (Internal Only)
-# ============================
-
-#security:
-#  internal:
-#    enabled: true
-    # fill later (token / header / IP allowlist)
+security:
+  internal-token: ${INTERNAL_TOKEN:}

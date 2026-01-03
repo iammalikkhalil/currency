@@ -31,7 +31,7 @@ The goal is to move from a **working local service** to a **production‑ready, 
 
 - Initialize Spring Boot (Kotlin) project
 - Configure profiles (local / future prod)
-- Setup MySQL connection (local)
+- Setup PostgreSQL connection (local)
 - Add basic project structure (packages, modules)
 - Add basic health endpoint (service UP)
 
@@ -239,4 +239,3 @@ This roadmap is intentionally **incremental**.
 Each phase delivers value and reduces risk.
 
 By following it, the Exchange Rates service will evolve from a simple local service into a **robust, production‑ready financial component**.
-

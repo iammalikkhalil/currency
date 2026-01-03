@@ -24,21 +24,21 @@ class RateFetchScheduler(
     private val running = AtomicBoolean(false)
     private val logger = LoggerFactory.getLogger(RateFetchScheduler::class.java)
 
-    @Scheduled(fixedDelay = 10000)
+    @Scheduled(fixedDelayString = "#{@exchangeFetchProperties.resolveFixedDelayMs()}")
     fun scheduledFetch() {
-        logger.info("⏰ Scheduler tick")
+        logger.info("Scheduler tick")
         if (!fetchProperties.enabled) {
-            logger.info("⏭️ Fetch disabled via config")
+            logger.info("Fetch disabled via config")
             return
         }
 
         if (!running.compareAndSet(false, true)) {
-            logger.warn("⚠️ Previous fetch still running, skipping this tick")
+            logger.warn("Previous fetch still running, skipping this tick")
             return
         }
 
         try {
-            logger.info("🚀 Starting fetch cycle")
+            logger.info("Starting fetch cycle")
             val jitterMinutes = JitterUtil.randomMinutes(
                 fetchProperties.jitterMinutes.min,
                 fetchProperties.jitterMinutes.max
@@ -49,29 +49,29 @@ class RateFetchScheduler(
             )
 
             if (jitterMinutes > 0 || jitterSeconds > 0) {
-                logger.info("⏳ Applying jitter: {} minutes {} seconds", jitterMinutes, jitterSeconds)
+                logger.info("Applying jitter: {} minutes {} seconds", jitterMinutes, jitterSeconds)
                 val totalDelay = Duration.ofMinutes(jitterMinutes).plusSeconds(jitterSeconds)
                 Thread.sleep(totalDelay.toMillis())
             }
 
             val result = rateFetchService.fetchLatestSnapshot()
-            logger.info("📥 Snapshot fetched at {}", result.snapshot.fetchedAt)
+            logger.info("Snapshot fetched at {}", result.snapshot.fetchedAt)
             val snapshotId = ratePersistenceService.persistSnapshot(result.snapshot)
-            logger.info("✅ Snapshot persisted with id {}", snapshotId)
+            logger.info("Snapshot persisted with id {}", snapshotId)
             fetchStateTracker.recordSuccess(snapshotId, result.snapshot.fetchedAt, result.apiKeyId)
-            logger.info("🧭 Fetch state updated at {}", Instant.now())
+            logger.info("Fetch state updated at {}", Instant.now())
         } catch (ex: KeyExhaustedException) {
-            logger.warn("🔒 Rate fetch skipped: {}", ex.message)
+            logger.warn("Rate fetch skipped: {}", ex.message)
             fetchStateTracker.recordFailure(ex.message ?: "All API keys exhausted")
         } catch (ex: ExternalApiException) {
-            logger.warn("❌ Rate fetch failed: {}", ex.message)
+            logger.warn("Rate fetch failed: {}", ex.message)
             fetchStateTracker.recordFailure(ex.message ?: "Provider error")
         } catch (ex: Exception) {
-            logger.error("💥 Unexpected fetch error", ex)
+            logger.error("Unexpected fetch error", ex)
             fetchStateTracker.recordFailure("Unexpected fetch error")
         } finally {
             running.set(false)
-            logger.info("🏁 Fetch cycle complete")
+            logger.info("Fetch cycle complete")
         }
     }
 }

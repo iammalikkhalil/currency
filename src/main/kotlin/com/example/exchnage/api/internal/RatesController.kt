@@ -30,9 +30,14 @@ class RatesController(
         @RequestParam(required = false) base: String?,
         @RequestParam(required = false) target: String?
     ): RatesResponse {
-        logger.info("🧭 /internal/rates/latest base={} target={}", base, target)
+        val effectiveBase = if (base == null && target != null) {
+            exchangeProperties.baseCurrency
+        } else {
+            base
+        }
+        logger.info("Request latest rates base={} target={}", effectiveBase, target)
         val results = rateQueryService
-            .getLatestRates(base, target)
+            .getLatestRates(effectiveBase, target)
         if (results.isEmpty()) {
             throw NoRatesFoundException("No latest rates found")
         }
@@ -42,7 +47,7 @@ class RatesController(
 
         return RatesResponse(
             requestId = UUID.randomUUID().toString(),
-            baseCurrency = (base ?: exchangeProperties.baseCurrency).uppercase(),
+            baseCurrency = (effectiveBase ?: exchangeProperties.baseCurrency).uppercase(),
             updatedAt = updatedAt,
             ttlSeconds = resolveTtlSeconds(),
             source = fxProviderProperties.name,
@@ -57,7 +62,7 @@ class RatesController(
         @RequestParam from: String,
         @RequestParam to: String
     ): List<HistoricalRateResponse> {
-        logger.info("🧭 /internal/rates/history base={} target={} from={} to={}", base, target, from, to)
+        logger.info("Request history base={} target={} from={} to={}", base, target, from, to)
         val fromInstant = Instant.parse(from)
         val toInstant = Instant.parse(to)
 
@@ -75,10 +80,6 @@ class RatesController(
     }
 
     private fun resolveTtlSeconds(): Long {
-        return when (exchangeFetchProperties.frequency.lowercase()) {
-            "hourly" -> 3600
-            "daily" -> 86400
-            else -> 3600
-        }
+        return exchangeFetchProperties.resolveFixedDelayMs() / 1000
     }
 }

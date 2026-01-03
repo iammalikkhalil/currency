@@ -24,17 +24,37 @@ class ApiKeySelector(
         window: ApiUsageWindow,
         windowStart: LocalDate
     ): ApiKey? {
-        logger.info("🗂️ Loading active API keys for {}", providerName)
+        logger.info("Loading active API keys for {}", providerName)
         val activeKeys = apiKeyRepository.findByProviderNameIgnoreCaseAndStatus(
             providerName,
             ApiKeyStatus.ACTIVE
         )
 
         if (activeKeys.isEmpty()) {
-            logger.warn("⚠️ No active API keys found")
+            logger.warn("No active API keys found")
             return null
         }
 
+        if (!properties.rotation.enabled) {
+            return activeKeys.first()
+        }
+
+        return when (properties.rotation.strategy.lowercase()) {
+            "usage-aware" -> selectUsageAware(activeKeys, window, windowStart)
+            "random" -> activeKeys.shuffled().first()
+            "first" -> activeKeys.first()
+            else -> {
+                logger.warn("Unknown rotation strategy {}, using usage-aware", properties.rotation.strategy)
+                selectUsageAware(activeKeys, window, windowStart)
+            }
+        }
+    }
+
+    private fun selectUsageAware(
+        activeKeys: List<ApiKey>,
+        window: ApiUsageWindow,
+        windowStart: LocalDate
+    ): ApiKey {
         val scored = activeKeys.map { key ->
             val usage = apiKeyUsageRepository
                 .findByApiKeyAndTimeWindowAndWindowStart(key, window, windowStart)
@@ -46,7 +66,7 @@ class ApiKeySelector(
                 ((usage * 100.0) / key.monthlyQuota).toInt()
             }
 
-            logger.info("📈 Key {} usage: {} ({}%)", key.id, usage, percent)
+            logger.info("Key {} usage: {} ({}%)", key.id, usage, percent)
             KeyScore(key, usage, percent)
         }
 
@@ -59,7 +79,7 @@ class ApiKeySelector(
         val pool = if (belowSoft.isNotEmpty()) belowSoft else belowHard
 
         val selected = pool.minBy { it.usageCount }.apiKey
-        logger.info("✅ Selected API key {}", selected.id)
+        logger.info("Selected API key {}", selected.id)
         return selected
     }
 

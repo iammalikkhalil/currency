@@ -1,11 +1,11 @@
 package com.example.exchnage.health
 
+import com.example.exchnage.apikeys.repository.ApiKeyRepository
 import com.example.exchnage.apikeys.repository.ApiKeyUsageRepository
 import com.example.exchnage.apikeys.service.ApiKeyUsageTracker
 import com.example.exchnage.config.DegradedModeProperties
-import com.example.exchnage.config.HealthcheckProperties
-import com.example.exchnage.apikeys.repository.ApiKeyRepository
 import com.example.exchnage.config.ExchangeFetchProperties
+import com.example.exchnage.config.HealthcheckProperties
 import com.example.exchnage.health.dto.HealthcheckResponse
 import com.example.exchnage.provider.fx.config.FxProviderProperties
 import com.example.exchnage.rates.repository.LatestRateRepository
@@ -38,7 +38,7 @@ class HealthService(
 
     fun getStatus(): HealthcheckResponse {
         val now = Instant.now()
-        logger.info("🩺 Healthcheck requested")
+        logger.info("Healthcheck requested")
         val latestRate = latestRateRepository.findTopByOrderByFetchedAtDesc()
         val lastFetchAt = latestRate?.fetchedAt ?: fetchStateTracker.getLastFetchAt()
 
@@ -81,12 +81,16 @@ class HealthService(
             )
         }
 
-        val activeKeyId = fetchStateTracker.getLastApiKeyId()
+        val activeKeyId = if (healthcheckProperties.showActiveKey) {
+            fetchStateTracker.getLastApiKeyId()
+        } else {
+            null
+        }
         val lastError = fetchStateTracker.getLastErrorMessage()
         val lastErrorAt = fetchStateTracker.getLastErrorAt()
 
         logger.info(
-            "📋 Health: lastFetchAt={}, dataAgeMinutes={}, stale={}, activeKeyId={}, totalRequests={}, lastError={}",
+            "Health: lastFetchAt={}, dataAgeMinutes={}, stale={}, activeKeyId={}, totalRequests={}, lastError={}",
             lastFetchAt,
             dataAgeMinutes,
             stale,
@@ -97,6 +101,22 @@ class HealthService(
 
         val uptimeSeconds = Duration.between(startedAt, now).seconds
         val profiles = environment.activeProfiles.toList()
+
+        val apiUsageInfo = if (healthcheckProperties.showApiUsage) {
+            HealthcheckResponse.ApiUsageInfo(
+                window = window.name.lowercase(),
+                windowStart = windowStart.atStartOfDay().atOffset(ZoneOffset.UTC).toString(),
+                totalRequests = totalRequests,
+                keys = keyUsageInfo
+            )
+        } else {
+            HealthcheckResponse.ApiUsageInfo(
+                window = "disabled",
+                windowStart = "",
+                totalRequests = 0,
+                keys = emptyList()
+            )
+        }
 
         return HealthcheckResponse(
             status = "UP",
@@ -143,12 +163,7 @@ class HealthService(
                 apiKeysCount = apiKeyRepository.count(),
                 apiUsageCount = apiKeyUsageRepository.count()
             ),
-            apiUsage = HealthcheckResponse.ApiUsageInfo(
-                window = window.name.lowercase(),
-                windowStart = windowStart.atStartOfDay().atOffset(ZoneOffset.UTC).toString(),
-                totalRequests = totalRequests,
-                keys = keyUsageInfo
-            )
+            apiUsage = apiUsageInfo
         )
     }
 }
